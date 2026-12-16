@@ -18,7 +18,7 @@
         },
         "botAProvider": {
           "type": "string",
-          "enum": ["gemini", "openai-compatible"]
+          "enum": ["gemini", "anthropic", "openai-compatible"]
         },
         "botABaseUrl": {
           "type": "string",
@@ -38,7 +38,7 @@
         },
         "botBProvider": {
           "type": "string",
-          "enum": ["gemini", "openai-compatible"]
+          "enum": ["gemini", "anthropic", "openai-compatible"]
         },
         "botBBaseUrl": {
           "type": "string",
@@ -124,7 +124,7 @@
         },
         "botAProvider": {
           "type": "string",
-          "enum": ["gemini", "openai-compatible"]
+          "enum": ["gemini", "anthropic", "openai-compatible"]
         },
         "botABaseUrl": {
           "type": "string",
@@ -144,7 +144,7 @@
         },
         "botBProvider": {
           "type": "string",
-          "enum": ["gemini", "openai-compatible"]
+          "enum": ["gemini", "anthropic", "openai-compatible"]
         },
         "botBBaseUrl": {
           "type": "string",
@@ -226,7 +226,7 @@
         },
         "provider": {
           "type": "string",
-          "enum": ["gemini", "openai-compatible", "user"]
+          "enum": ["gemini", "anthropic", "openai-compatible", "user"]
         },
         "targetBot": {
           "type": "string",

@@ -59,7 +59,7 @@ function toPublicBot(bot: BotConfig): BotPublicConfig {
     id: bot.id,
     name: bot.name.trim() || (bot.id === 'A' ? 'Bot A' : 'Bot B'),
     provider: bot.provider,
-    baseUrl: bot.provider === 'openai-compatible' ? bot.baseUrl.trim() : '',
+    baseUrl: bot.baseUrl.trim(),
     model: bot.model.trim(),
     systemPrompt: bot.systemPrompt.trim(),
   };
@@ -676,7 +676,7 @@ class RelaySessionManager {
         const result = await invokeLlm({
           provider: bot.provider,
           model: bot.model,
-          baseUrl: bot.provider === 'openai-compatible' ? bot.baseUrl : undefined,
+          baseUrl: bot.baseUrl || undefined,
           apiKey,
           systemPrompt: bot.systemPrompt,
           messages: history,

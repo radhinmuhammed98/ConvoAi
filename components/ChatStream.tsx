@@ -10,13 +10,14 @@ import {
   CornerDownRight,
   RotateCcw,
 } from 'lucide-react';
-import type {
-  BotConfig,
-  BotId,
-  ChatErrorState,
-  ChatTurnMessage,
-  LoopStatus,
-  ServerSessionSummary,
+import {
+  getProviderDisplayLabel,
+  type BotConfig,
+  type BotId,
+  type ChatErrorState,
+  type ChatTurnMessage,
+  type LoopStatus,
+  type ServerSessionSummary,
 } from '@/lib/types';
 import {
   formatSessionDate,
@@ -125,8 +126,13 @@ export default function ChatStream({
             <div className="mt-9 border-t border-white/[0.08] pt-6">
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 sm:gap-0 sm:divide-x sm:divide-white/[0.08]">
                 <div className="sm:pr-8">
-                  <div className="text-xs font-semibold text-[#8AB4F8]">
-                    {botA.name || 'Bot A'}
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#8AB4F8]">
+                      {botA.name || 'Bot A'}
+                    </span>
+                    <span className="text-[11px] text-[#8E8E93]">
+                      {getProviderDisplayLabel(botA.provider, botA.baseUrl)}
+                    </span>
                   </div>
                   <div className="mt-1.5 font-mono text-xs text-[#F5F5F7]">
                     {botA.model || 'Model not set'}
@@ -140,8 +146,13 @@ export default function ChatStream({
                 </div>
 
                 <div className="sm:pl-8">
-                  <div className="text-xs font-semibold text-[#E59866]">
-                    {botB.name || 'Bot B'}
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-xs font-semibold text-[#E59866]">
+                      {botB.name || 'Bot B'}
+                    </span>
+                    <span className="text-[11px] text-[#8E8E93]">
+                      {getProviderDisplayLabel(botB.provider, botB.baseUrl)}
+                    </span>
                   </div>
                   <div className="mt-1.5 font-mono text-xs text-[#F5F5F7]">
                     {botB.model || 'Model not set'}

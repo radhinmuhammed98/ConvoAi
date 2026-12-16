@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import {
+  ChevronDown,
   Cloud,
   Eye,
   EyeOff,
@@ -16,7 +17,8 @@ import {
 } from 'lucide-react';
 import { formatSessionDate } from '@/lib/conversation';
 import {
-  OPENAI_COMPATIBLE_PRESETS,
+  PROVIDER_PRESETS,
+  findMatchingPreset,
   type BotConfig,
   type BotId,
   type GlobalSettings,
@@ -46,11 +48,6 @@ interface ConfigSidebarProps {
   onDeleteSession: (sessionId: string) => void;
 }
 
-const GEMINI_SUGGESTED_MODELS = [
-  'gemini-3.5-flash-lite',
-  'gemini-4-hydrogen',
-];
-
 export default function ConfigSidebar({
   isOpen,
   view,
@@ -75,43 +72,86 @@ export default function ConfigSidebar({
     A: false,
     B: false,
   });
+  const [customModeByBot, setCustomModeByBot] = useState<{
+    A: boolean;
+    B: boolean;
+  }>({
+    A: false,
+    B: false,
+  });
   const [editingDelay, setEditingDelay] = useState<string | null>(null);
 
   const currentBot = activeBotTab === 'A' ? botA : botB;
   const isBotA = activeBotTab === 'A';
+  const matchedPreset = findMatchingPreset(
+    currentBot.provider,
+    currentBot.baseUrl
+  );
+  const isCustomMode = customModeByBot[activeBotTab] || matchedPreset === null;
+  const selectedPresetValue = isCustomMode ? 'custom' : matchedPreset.id;
 
-  const handleProviderChange = (provider: ProviderType) => {
-    const patch: Partial<BotConfig> = { provider };
-    if (provider === 'gemini') {
-      if (
-        !currentBot.model ||
-        currentBot.model === 'gpt-4o-mini' ||
-        currentBot.model === 'openai/gpt-4o-mini' ||
-        currentBot.model === 'llama-3.3-70b-versatile'
-      ) {
-        patch.model = 'gemini-3.5-flash-lite';
+  const handleSelectPresetOrCustom = (presetId: string) => {
+    if (presetId === 'custom') {
+      setCustomModeByBot((prev) => ({ ...prev, [activeBotTab]: true }));
+      if (currentBot.provider === 'gemini') {
+        onUpdateBot(activeBotTab, {
+          provider: 'openai-compatible',
+          baseUrl:
+            currentBot.baseUrl &&
+            currentBot.baseUrl !== 'https://api.openai.com/v1'
+              ? currentBot.baseUrl
+              : '',
+        });
       }
-    } else {
-      if (!currentBot.baseUrl) {
-        patch.baseUrl = 'https://api.openai.com/v1';
-      }
-      if (!currentBot.model || currentBot.model.startsWith('gemini-')) {
-        patch.model = 'gpt-4o-mini';
-      }
+      return;
     }
-    onUpdateBot(activeBotTab, patch);
+
+    const preset = PROVIDER_PRESETS.find((p) => p.id === presetId);
+    if (!preset) return;
+
+    setCustomModeByBot((prev) => ({ ...prev, [activeBotTab]: false }));
+    const changedEndpoint =
+      currentBot.provider !== preset.provider ||
+      currentBot.baseUrl.trim() !== preset.baseUrl;
+
+    onUpdateBot(activeBotTab, {
+      provider: preset.provider,
+      baseUrl: preset.baseUrl,
+      ...(changedEndpoint ? { model: preset.defaultModel } : {}),
+    });
   };
 
-  const handlePresetClick = (baseUrl: string, suggestedModel: string) => {
-    onUpdateBot(activeBotTab, {
-      baseUrl,
-      model: suggestedModel,
-    });
+  const handleCustomProtocolChange = (protocol: ProviderType) => {
+    const patch: Partial<BotConfig> = { provider: protocol };
+    if (protocol === 'anthropic' && !currentBot.model.trim()) {
+      patch.model = 'claude-sonnet-4-5';
+    } else if (protocol === 'gemini' && !currentBot.model.trim()) {
+      patch.model = 'gemini-3.5-flash-lite';
+    }
+    onUpdateBot(activeBotTab, patch);
   };
 
   const toggleKeyVisibility = (id: BotId) => {
     setShowKeys((prev) => ({ ...prev, [id]: !prev[id] }));
   };
+
+  const nativePresets = PROVIDER_PRESETS.filter((p) => p.group === 'native');
+  const cloudPresets = PROVIDER_PRESETS.filter((p) => p.group === 'cloud');
+  const suggestedModels = isCustomMode
+    ? []
+    : matchedPreset?.suggestedModels ?? [];
+  const keyPlaceholder = isCustomMode
+    ? currentBot.provider === 'gemini'
+      ? 'Optional — uses workspace key if blank'
+      : 'API key (optional if endpoint needs none)'
+    : matchedPreset?.keyPlaceholder ?? 'API key';
+  const modelPlaceholder = isCustomMode
+    ? currentBot.provider === 'anthropic'
+      ? 'claude-sonnet-4-5'
+      : currentBot.provider === 'gemini'
+        ? 'gemini-3.5-flash-lite'
+        : 'model-id'
+    : matchedPreset?.defaultModel ?? 'model-id';
 
   return (
     <AnimatePresence initial={false}>
@@ -247,83 +287,149 @@ export default function ConfigSidebar({
                       />
                     </div>
 
-                    {/* Provider */}
+                    {/* Provider Preset + Custom Selector */}
                     <div>
-                      <span className="mb-1.5 block text-xs font-medium text-[#B4B4B9]">
-                        Provider
-                      </span>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => handleProviderChange('gemini')}
-                          className={`rounded-xl border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8AB4F8]/60 ${
-                            currentBot.provider === 'gemini'
-                              ? isBotA
-                                ? 'border-[#8AB4F8]/35 bg-[#1B2330] text-[#A8C7FA]'
-                                : 'border-[#E59866]/35 bg-[#291F18] text-[#F0B48C]'
-                              : 'border-white/[0.08] bg-[#141413] text-[#8E8E93] hover:border-white/[0.15] hover:text-[#F5F5F7]'
-                          }`}
+                      <div className="mb-1.5 flex items-center justify-between gap-2">
+                        <label
+                          htmlFor={`bot-${activeBotTab}-provider`}
+                          className="text-xs font-medium text-[#B4B4B9]"
                         >
-                          Google Gemini
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleProviderChange('openai-compatible')}
-                          className={`rounded-xl border px-3 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8AB4F8]/60 ${
-                            currentBot.provider === 'openai-compatible'
-                              ? isBotA
-                                ? 'border-[#8AB4F8]/35 bg-[#1B2330] text-[#A8C7FA]'
-                                : 'border-[#E59866]/35 bg-[#291F18] text-[#F0B48C]'
-                              : 'border-white/[0.08] bg-[#141413] text-[#8E8E93] hover:border-white/[0.15] hover:text-[#F5F5F7]'
-                          }`}
+                          Provider
+                        </label>
+                        {!isCustomMode && (
+                          <button
+                            type="button"
+                            onClick={() => handleSelectPresetOrCustom('custom')}
+                            className="text-[11px] text-[#8E8E93] transition-colors hover:text-[#F5F5F7]"
+                          >
+                            Use custom
+                          </button>
+                        )}
+                      </div>
+                      <div className="relative">
+                        <select
+                          id={`bot-${activeBotTab}-provider`}
+                          value={selectedPresetValue}
+                          onChange={(e) =>
+                            handleSelectPresetOrCustom(e.target.value)
+                          }
+                          className="w-full appearance-none rounded-xl border border-white/[0.08] bg-[#141413] py-2 pl-3 pr-9 text-sm text-[#F5F5F7] transition-colors focus:border-[#8AB4F8]/60 focus:outline-none"
                         >
-                          OpenAI-Compatible
-                        </button>
+                          <optgroup label="Built-in">
+                            {nativePresets.map((preset) => (
+                              <option key={preset.id} value={preset.id}>
+                                {preset.label}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Presets">
+                            {cloudPresets.map((preset) => (
+                              <option key={preset.id} value={preset.id}>
+                                {preset.label}
+                              </option>
+                            ))}
+                          </optgroup>
+                          <optgroup label="Custom">
+                            <option value="custom">Custom endpoint…</option>
+                          </optgroup>
+                        </select>
+                        <ChevronDown className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#8E8E93]" />
                       </div>
                     </div>
 
-                    {/* Custom Base URL (OpenAI-Compatible only) */}
-                    {currentBot.provider === 'openai-compatible' && (
+                    {/* API Format selector (Custom endpoint only) */}
+                    {isCustomMode && (
                       <div>
-                        <div className="mb-1.5 flex items-center justify-between gap-2">
-                          <label
-                            htmlFor={`bot-${activeBotTab}-baseurl`}
-                            className="text-xs font-medium text-[#B4B4B9]"
-                          >
-                            Base URL
-                          </label>
-                          <div className="flex items-center gap-2 text-xs text-[#8E8E93]">
-                            {OPENAI_COMPATIBLE_PRESETS.map((preset) => (
+                        <span className="mb-1.5 block text-xs font-medium text-[#B4B4B9]">
+                          API format
+                        </span>
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {(
+                            [
+                              { id: 'openai-compatible', label: 'OpenAI' },
+                              { id: 'anthropic', label: 'Anthropic' },
+                              { id: 'gemini', label: 'Gemini' },
+                            ] as const
+                          ).map((fmt) => {
+                            const active = currentBot.provider === fmt.id;
+                            return (
                               <button
-                                key={preset.id}
+                                key={fmt.id}
                                 type="button"
                                 onClick={() =>
-                                  handlePresetClick(
-                                    preset.baseUrl,
-                                    preset.suggestedModel
-                                  )
+                                  handleCustomProtocolChange(fmt.id)
                                 }
-                                className={`transition-colors hover:text-[#F5F5F7] whitespace-nowrap shrink-0 ${
-                                  currentBot.baseUrl === preset.baseUrl
-                                    ? 'text-[#F5F5F7] underline underline-offset-4'
-                                    : 'text-[#8E8E93]'
+                                className={`rounded-xl border px-2 py-2 text-xs font-medium transition-colors whitespace-nowrap shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8AB4F8]/60 ${
+                                  active
+                                    ? isBotA
+                                      ? 'border-[#8AB4F8]/35 bg-[#1B2330] text-[#A8C7FA]'
+                                      : 'border-[#E59866]/35 bg-[#291F18] text-[#F0B48C]'
+                                    : 'border-white/[0.08] bg-[#141413] text-[#8E8E93] hover:border-white/[0.15] hover:text-[#F5F5F7]'
                                 }`}
                               >
-                                {preset.label}
+                                {fmt.label}
                               </button>
-                            ))}
-                          </div>
+                            );
+                          })}
                         </div>
+                      </div>
+                    )}
+
+                    {/* Base URL (shown for all non-default-Gemini providers & custom mode) */}
+                    {(isCustomMode || currentBot.provider !== 'gemini') && (
+                      <div>
+                        <label
+                          htmlFor={`bot-${activeBotTab}-baseurl`}
+                          className="mb-1.5 block text-xs font-medium text-[#B4B4B9]"
+                        >
+                          Base URL
+                          {isCustomMode && currentBot.provider === 'gemini' && (
+                            <span className="ml-1 font-normal text-[#6E6E73]">
+                              (optional)
+                            </span>
+                          )}
+                        </label>
                         <input
                           id={`bot-${activeBotTab}-baseurl`}
                           type="url"
                           value={currentBot.baseUrl}
-                          onChange={(e) =>
-                            onUpdateBot(activeBotTab, { baseUrl: e.target.value })
+                          onChange={(e) => {
+                            const nextUrl = e.target.value;
+                            const nextMatch = findMatchingPreset(
+                              currentBot.provider,
+                              nextUrl
+                            );
+                            if (!nextMatch) {
+                              setCustomModeByBot((prev) => ({
+                                ...prev,
+                                [activeBotTab]: true,
+                              }));
+                            }
+                            onUpdateBot(activeBotTab, { baseUrl: nextUrl });
+                          }}
+                          placeholder={
+                            currentBot.provider === 'anthropic'
+                              ? 'https://api.anthropic.com/v1'
+                              : currentBot.provider === 'gemini'
+                                ? 'https://generativelanguage.googleapis.com'
+                                : 'https://api.example.com/v1'
                           }
-                          placeholder="https://api.openai.com/v1"
-                          className="w-full rounded-xl border border-white/[0.08] bg-[#141413] px-3 py-2 font-mono text-xs text-[#F5F5F7] placeholder:text-[#6E6E73] transition-colors focus:border-[#8AB4F8]/60 focus:outline-none"
+                          className={`w-full rounded-xl border bg-[#141413] px-3 py-2 font-mono text-xs text-[#F5F5F7] placeholder:text-[#6E6E73] transition-colors focus:outline-none ${
+                            currentBot.provider === 'gemini' ||
+                            currentBot.baseUrl.trim()
+                              ? 'border-white/[0.08] focus:border-[#8AB4F8]/60'
+                              : 'border-[#E59866]/55 focus:border-[#E59866]'
+                          }`}
                         />
+                        {isCustomMode && (
+                          <p className="mt-1.5 text-[11px] leading-relaxed text-[#6E6E73]">
+                            {currentBot.provider === 'anthropic'
+                              ? 'Appends /messages automatically unless already included.'
+                              : currentBot.provider === 'gemini'
+                                ? 'Optional HTTPS Gemini gateway URL.'
+                                : 'Appends /chat/completions automatically unless already included.'}
+                          </p>
+                        )}
                       </div>
                     )}
 
@@ -345,11 +451,7 @@ export default function ConfigSidebar({
                           }
                           autoComplete="off"
                           spellCheck={false}
-                          placeholder={
-                            currentBot.provider === 'gemini'
-                              ? 'Optional — uses workspace key if blank'
-                              : 'sk-...'
-                          }
+                          placeholder={keyPlaceholder}
                           className="w-full rounded-xl border border-white/[0.08] bg-[#141413] py-2 pl-3 pr-10 font-mono text-xs text-[#F5F5F7] placeholder:font-sans placeholder:text-[#6E6E73] transition-colors focus:border-[#8AB4F8]/60 focus:outline-none"
                         />
                         <button
@@ -390,11 +492,7 @@ export default function ConfigSidebar({
                         onChange={(e) =>
                           onUpdateBot(activeBotTab, { model: e.target.value })
                         }
-                        placeholder={
-                          currentBot.provider === 'gemini'
-                            ? 'gemini-3.5-flash-lite'
-                            : 'gpt-4o-mini'
-                        }
+                        placeholder={modelPlaceholder}
                         spellCheck={false}
                         className={`w-full rounded-xl border bg-[#141413] px-3 py-2 font-mono text-xs text-[#F5F5F7] placeholder:text-[#6E6E73] transition-colors focus:outline-none ${
                           currentBot.model.trim()
@@ -402,9 +500,9 @@ export default function ConfigSidebar({
                             : 'border-[#E59866]/55 focus:border-[#E59866]'
                         }`}
                       />
-                      {currentBot.provider === 'gemini' && (
+                      {suggestedModels.length > 0 && (
                         <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[#6E6E73]">
-                          {GEMINI_SUGGESTED_MODELS.map((m) => (
+                          {suggestedModels.map((m) => (
                             <button
                               key={m}
                               type="button"

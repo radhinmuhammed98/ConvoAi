@@ -30,7 +30,7 @@ service cloud.firestore {
     }
 
     function isValidProvider(p) {
-      return p is string && p in ['gemini', 'openai-compatible'];
+      return p is string && p in ['gemini', 'anthropic', 'openai-compatible'];
     }
 
     function isValidSessionStatus(s) {
@@ -129,7 +129,7 @@ service cloud.firestore {
         && data.speaker is string && data.speaker in ['A', 'B', 'USER']
         && data.botName is string && data.botName.size() >= 1 && data.botName.size() <= 60
         && data.model is string && data.model.size() <= 180
-        && data.provider is string && data.provider in ['gemini', 'openai-compatible', 'user']
+        && data.provider is string && data.provider in ['gemini', 'anthropic', 'openai-compatible', 'user']
         && (!('targetBot' in data) || (data.targetBot is string && data.targetBot in ['next', 'A', 'B']))
         && data.content is string && data.content.size() >= 1 && data.content.size() <= 60000
         && (data.clientTimestamp is int || data.clientTimestamp is float) && data.clientTimestamp > 0

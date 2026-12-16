@@ -40,6 +40,11 @@ function toMs(val: unknown): number {
   return Date.now();
 }
 
+function parseProviderType(raw: unknown): ProviderType {
+  if (raw === 'anthropic' || raw === 'openai-compatible') return raw;
+  return 'gemini';
+}
+
 export async function loadWorkspaceFromFirestore(
   uid: string
 ): Promise<CloudWorkspaceData | null> {
@@ -52,12 +57,8 @@ export async function loadWorkspaceFromFirestore(
       botA: {
         id: 'A',
         name: typeof d.botAName === 'string' ? d.botAName : 'Bot A',
-        provider:
-          d.botAProvider === 'openai-compatible' ? 'openai-compatible' : 'gemini',
-        baseUrl:
-          typeof d.botABaseUrl === 'string'
-            ? d.botABaseUrl
-            : 'https://api.openai.com/v1',
+        provider: parseProviderType(d.botAProvider),
+        baseUrl: typeof d.botABaseUrl === 'string' ? d.botABaseUrl : '',
         model:
           typeof d.botAModel === 'string'
             ? d.botAModel
@@ -68,12 +69,8 @@ export async function loadWorkspaceFromFirestore(
       botB: {
         id: 'B',
         name: typeof d.botBName === 'string' ? d.botBName : 'Bot B',
-        provider:
-          d.botBProvider === 'openai-compatible' ? 'openai-compatible' : 'gemini',
-        baseUrl:
-          typeof d.botBBaseUrl === 'string'
-            ? d.botBBaseUrl
-            : 'https://api.openai.com/v1',
+        provider: parseProviderType(d.botBProvider),
+        baseUrl: typeof d.botBBaseUrl === 'string' ? d.botBBaseUrl : '',
         model:
           typeof d.botBModel === 'string'
             ? d.botBModel
@@ -212,7 +209,9 @@ export async function loadSessionFromFirestore(
           : 'A') as ChatTurnMessage['botId'],
         botName: typeof m.botName === 'string' ? m.botName : 'Bot',
         model: typeof m.model === 'string' ? m.model : '',
-        provider: (m.provider === 'openai-compatible' || m.provider === 'user'
+        provider: (m.provider === 'openai-compatible' ||
+        m.provider === 'anthropic' ||
+        m.provider === 'user'
           ? m.provider
           : 'gemini') as ChatTurnMessage['provider'],
         turnNumber: typeof m.turnNumber === 'number' ? m.turnNumber : 0,
@@ -233,9 +232,7 @@ export async function loadSessionFromFirestore(
   const botA: BotPublicConfig = {
     id: 'A',
     name: typeof d.botAName === 'string' ? d.botAName : 'Bot A',
-    provider: (d.botAProvider === 'openai-compatible'
-      ? 'openai-compatible'
-      : 'gemini') as ProviderType,
+    provider: parseProviderType(d.botAProvider),
     baseUrl: typeof d.botABaseUrl === 'string' ? d.botABaseUrl : '',
     model: typeof d.botAModel === 'string' ? d.botAModel : 'gemini-3.5-flash-lite',
     systemPrompt: typeof d.botASystemPrompt === 'string' ? d.botASystemPrompt : '',
@@ -244,9 +241,7 @@ export async function loadSessionFromFirestore(
   const botB: BotPublicConfig = {
     id: 'B',
     name: typeof d.botBName === 'string' ? d.botBName : 'Bot B',
-    provider: (d.botBProvider === 'openai-compatible'
-      ? 'openai-compatible'
-      : 'gemini') as ProviderType,
+    provider: parseProviderType(d.botBProvider),
     baseUrl: typeof d.botBBaseUrl === 'string' ? d.botBBaseUrl : '',
     model: typeof d.botBModel === 'string' ? d.botBModel : 'gemini-3.5-flash-lite',
     systemPrompt: typeof d.botBSystemPrompt === 'string' ? d.botBSystemPrompt : '',

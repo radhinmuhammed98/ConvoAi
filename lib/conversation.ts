@@ -1,8 +1,9 @@
-import type {
-  BotConfig,
-  BotId,
-  ChatTurnMessage,
-  RoleMappedMessage,
+import {
+  getProviderDisplayLabel,
+  type BotConfig,
+  type BotId,
+  type ChatTurnMessage,
+  type RoleMappedMessage,
 } from './types';
 
 function pushUserContent(history: RoleMappedMessage[], text: string): void {
@@ -136,8 +137,8 @@ export function exportTranscriptMarkdown(
     `# Relay Dialogue Transcript`,
     ``,
     `- **Exported**: ${new Date().toISOString()}`,
-    `- **${botA.name || 'Bot A'}**: ${botA.model} (${botA.provider === 'gemini' ? 'Google Gemini' : 'OpenAI-Compatible'})`,
-    `- **${botB.name || 'Bot B'}**: ${botB.model} (${botB.provider === 'gemini' ? 'Google Gemini' : 'OpenAI-Compatible'})`,
+    `- **${botA.name || 'Bot A'}**: ${botA.model} (${getProviderDisplayLabel(botA.provider, botA.baseUrl)})`,
+    `- **${botB.name || 'Bot B'}**: ${botB.model} (${getProviderDisplayLabel(botB.provider, botB.baseUrl)})`,
     `- **Total Bot Turns**: ${botTurns}`,
     ``,
     `## Conversation Starter`,

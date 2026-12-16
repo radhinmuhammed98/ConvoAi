@@ -92,23 +92,28 @@ export interface ValidatedEndpoint {
 }
 
 /**
- * Validates a user-supplied OpenAI-compatible base URL against SSRF rules:
+ * Validates a user-supplied provider base URL against SSRF rules:
  * - Strictly requires HTTPS
  * - Disallows credentials in URL
  * - Blocks localhost, internal domains, private/loopback/link-local IP ranges
  * - Resolves DNS and verifies all resolved IPs are public
  */
-export async function validateAndBuildChatEndpoint(rawBaseUrl: string): Promise<ValidatedEndpoint> {
+export async function validateAndBuildEndpoint(
+  rawBaseUrl: string,
+  suffixPath: string
+): Promise<ValidatedEndpoint> {
   const trimmed = rawBaseUrl.trim();
   if (!trimmed) {
-    throw new Error('Base URL is required for OpenAI-compatible providers.');
+    throw new Error('Base URL is required for this provider.');
   }
 
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
   } catch {
-    throw new Error('Invalid Base URL format. Please enter a valid HTTPS URL (e.g. https://api.openai.com/v1).');
+    throw new Error(
+      'Invalid Base URL format. Please enter a valid HTTPS URL (e.g. https://api.openai.com/v1).'
+    );
   }
 
   if (parsed.protocol !== 'https:') {
@@ -131,35 +136,44 @@ export async function validateAndBuildChatEndpoint(rawBaseUrl: string): Promise<
   }
 
   // Direct IP literal check (strip brackets for IPv6)
-  const bareHost = hostname.startsWith('[') && hostname.endsWith(']')
-    ? hostname.slice(1, -1)
-    : hostname;
+  const bareHost =
+    hostname.startsWith('[') && hostname.endsWith(']')
+      ? hostname.slice(1, -1)
+      : hostname;
 
   if (net.isIP(bareHost)) {
     if (isBlockedIP(bareHost)) {
-      throw new Error('Private, loopback, or link-local IP addresses are not permitted.');
+      throw new Error(
+        'Private, loopback, or link-local IP addresses are not permitted.'
+      );
     }
   } else {
     let records: { address: string; family: number }[];
     try {
       records = await dns.lookup(hostname, { all: true });
     } catch {
-      throw new Error(`Could not resolve host "${hostname}". Please verify the Base URL.`);
+      throw new Error(
+        `Could not resolve host "${hostname}". Please verify the Base URL.`
+      );
     }
 
     if (!records.length || records.some((rec) => isBlockedIP(rec.address))) {
-      throw new Error('The target host resolves to a restricted network address.');
+      throw new Error(
+        'The target host resolves to a restricted network address.'
+      );
     }
   }
 
-  // Normalize path to end with /chat/completions
   const cleanPath = parsed.pathname.replace(/\/+$/, '');
-  const finalPath = cleanPath.endsWith('/chat/completions')
-    ? cleanPath
-    : `${cleanPath}/chat/completions`;
+  let finalPath = cleanPath;
+  if (suffixPath) {
+    finalPath = cleanPath.endsWith(suffixPath)
+      ? cleanPath
+      : `${cleanPath}${suffixPath}`;
+  }
 
   const endpoint = new URL(parsed.origin);
-  endpoint.pathname = finalPath;
+  endpoint.pathname = finalPath || '/';
   endpoint.search = parsed.search;
 
   return {
@@ -167,3 +181,10 @@ export async function validateAndBuildChatEndpoint(rawBaseUrl: string): Promise<
     hostname,
   };
 }
+
+export async function validateAndBuildChatEndpoint(
+  rawBaseUrl: string
+): Promise<ValidatedEndpoint> {
+  return validateAndBuildEndpoint(rawBaseUrl, '/chat/completions');
+}
+

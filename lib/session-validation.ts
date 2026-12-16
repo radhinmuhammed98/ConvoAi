@@ -6,7 +6,11 @@ export function validateBotConfigInput(raw: unknown, id: BotId): BotConfig {
   }
   const obj = raw as Record<string, unknown>;
   const provider = obj.provider;
-  if (provider !== 'gemini' && provider !== 'openai-compatible') {
+  if (
+    provider !== 'gemini' &&
+    provider !== 'anthropic' &&
+    provider !== 'openai-compatible'
+  ) {
     throw new Error(`Unsupported provider for Bot ${id}.`);
   }
   const model = typeof obj.model === 'string' ? obj.model.trim() : '';

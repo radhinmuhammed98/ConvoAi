@@ -25,8 +25,14 @@ function validatePayload(body: unknown): ChatProxyRequest {
 
   const data = body as Record<string, unknown>;
   const provider = data.provider;
-  if (provider !== 'gemini' && provider !== 'openai-compatible') {
-    throw new Error('Unsupported provider. Choose Google Gemini or OpenAI-Compatible.');
+  if (
+    provider !== 'gemini' &&
+    provider !== 'anthropic' &&
+    provider !== 'openai-compatible'
+  ) {
+    throw new Error(
+      'Unsupported provider. Choose Google Gemini, Anthropic, or OpenAI-Compatible.'
+    );
   }
 
   const model = typeof data.model === 'string' ? data.model.trim() : '';

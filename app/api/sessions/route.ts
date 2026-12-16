@@ -28,7 +28,9 @@ function validateInitialMessages(raw: unknown): ChatTurnMessage[] {
       botName: typeof m.botName === 'string' ? m.botName.slice(0, 60) : 'Bot',
       model: typeof m.model === 'string' ? m.model.slice(0, 180) : '',
       provider:
-        m.provider === 'openai-compatible' || m.provider === 'user'
+        m.provider === 'openai-compatible' ||
+        m.provider === 'anthropic' ||
+        m.provider === 'user'
           ? m.provider
           : 'gemini',
       turnNumber: typeof m.turnNumber === 'number' ? m.turnNumber : 0,
