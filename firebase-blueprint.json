@@ -1,0 +1,277 @@
+{
+  "entities": {
+    "WorkspaceConfig": {
+      "title": "WorkspaceConfig",
+      "description": "User's saved bot definitions (excluding API keys) and global loop preferences.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the workspace owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "botAName": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "botAProvider": {
+          "type": "string",
+          "enum": ["gemini", "openai-compatible"]
+        },
+        "botABaseUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "botAModel": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "botASystemPrompt": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "botBName": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "botBProvider": {
+          "type": "string",
+          "enum": ["gemini", "openai-compatible"]
+        },
+        "botBBaseUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "botBModel": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "botBSystemPrompt": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "maxTurns": {
+          "type": "number"
+        },
+        "delaySeconds": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "botAName",
+        "botAProvider",
+        "botABaseUrl",
+        "botAModel",
+        "botASystemPrompt",
+        "botBName",
+        "botBProvider",
+        "botBBaseUrl",
+        "botBModel",
+        "botBSystemPrompt",
+        "delaySeconds",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatSessionDoc": {
+      "title": "ChatSessionDoc",
+      "description": "Metadata and state for a dual-LLM conversation session.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "starterPrompt": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60000
+        },
+        "status": {
+          "type": "string",
+          "enum": ["idle", "running", "waiting", "paused", "error", "completed"]
+        },
+        "turnCount": {
+          "type": "integer"
+        },
+        "maxTurns": {
+          "type": "number"
+        },
+        "delaySeconds": {
+          "type": "number"
+        },
+        "botAName": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "botAProvider": {
+          "type": "string",
+          "enum": ["gemini", "openai-compatible"]
+        },
+        "botABaseUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "botAModel": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "botASystemPrompt": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "botBName": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "botBProvider": {
+          "type": "string",
+          "enum": ["gemini", "openai-compatible"]
+        },
+        "botBBaseUrl": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "botBModel": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "botBSystemPrompt": {
+          "type": "string",
+          "maxLength": 20000
+        },
+        "lastErrorMessage": {
+          "type": "string",
+          "maxLength": 600
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "starterPrompt",
+        "status",
+        "turnCount",
+        "delaySeconds",
+        "botAName",
+        "botAProvider",
+        "botAModel",
+        "botBName",
+        "botBProvider",
+        "botBModel",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessageDoc": {
+      "title": "ChatMessageDoc",
+      "description": "A single bot turn or user mid-conversation intervention inside a session.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sessionId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "seq": {
+          "type": "integer"
+        },
+        "turnNumber": {
+          "type": "integer"
+        },
+        "speaker": {
+          "type": "string",
+          "enum": ["A", "B", "USER"]
+        },
+        "botName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "model": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "provider": {
+          "type": "string",
+          "enum": ["gemini", "openai-compatible", "user"]
+        },
+        "targetBot": {
+          "type": "string",
+          "enum": ["next", "A", "B"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60000
+        },
+        "clientTimestamp": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "sessionId",
+        "seq",
+        "turnNumber",
+        "speaker",
+        "botName",
+        "model",
+        "provider",
+        "content",
+        "clientTimestamp",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/workspaces/{userId}": {
+      "schema": { "$ref": "#/entities/WorkspaceConfig" },
+      "description": "Per-user Relay bot configuration and loop preferences (API keys excluded)."
+    },
+    "/sessions/{sessionId}": {
+      "schema": { "$ref": "#/entities/ChatSessionDoc" },
+      "description": "Dual-LLM conversation sessions owned by an authenticated user."
+    },
+    "/sessions/{sessionId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessageDoc" },
+      "description": "Ordered turns and mid-conversation user interventions belonging to a session."
+    }
+  }
+}

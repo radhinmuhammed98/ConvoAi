@@ -1,0 +1,210 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Core primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(ownerId) {
+      return isSignedIn() && request.auth.uid == ownerId;
+    }
+
+    function isValidProvider(p) {
+      return p is string && p in ['gemini', 'openai-compatible'];
+    }
+
+    function isValidSessionStatus(s) {
+      return s is string && s in ['idle', 'running', 'waiting', 'paused', 'error', 'completed'];
+    }
+
+    function isValidMaxTurns(val) {
+      return val == null || (val is int && val >= 1 && val <= 100000);
+    }
+
+    function isValidDelay(val) {
+      return (val is int || val is float) && val >= 0 && val <= 300;
+    }
+
+    // Validation blueprint: WorkspaceConfig
+    function isValidWorkspace(data, userId) {
+      return data.keys().hasAll([
+          'ownerId',
+          'botAName', 'botAProvider', 'botABaseUrl', 'botAModel', 'botASystemPrompt',
+          'botBName', 'botBProvider', 'botBBaseUrl', 'botBModel', 'botBSystemPrompt',
+          'delaySeconds', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId',
+          'botAName', 'botAProvider', 'botABaseUrl', 'botAModel', 'botASystemPrompt',
+          'botBName', 'botBProvider', 'botBBaseUrl', 'botBModel', 'botBSystemPrompt',
+          'maxTurns', 'delaySeconds', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == userId
+        && data.botAName is string && data.botAName.size() <= 60
+        && isValidProvider(data.botAProvider)
+        && data.botABaseUrl is string && data.botABaseUrl.size() <= 500
+        && data.botAModel is string && data.botAModel.size() <= 180
+        && data.botASystemPrompt is string && data.botASystemPrompt.size() <= 20000
+        && data.botBName is string && data.botBName.size() <= 60
+        && isValidProvider(data.botBProvider)
+        && data.botBBaseUrl is string && data.botBBaseUrl.size() <= 500
+        && data.botBModel is string && data.botBModel.size() <= 180
+        && data.botBSystemPrompt is string && data.botBSystemPrompt.size() <= 20000
+        && (!('maxTurns' in data) || isValidMaxTurns(data.maxTurns))
+        && isValidDelay(data.delaySeconds)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: ChatSessionDoc
+    function isValidSession(data) {
+      return data.keys().hasAll([
+          'ownerId', 'title', 'starterPrompt', 'status', 'turnCount', 'delaySeconds',
+          'botAName', 'botAProvider', 'botAModel',
+          'botBName', 'botBProvider', 'botBModel',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'title', 'starterPrompt', 'status', 'turnCount', 'maxTurns', 'delaySeconds',
+          'botAName', 'botAProvider', 'botABaseUrl', 'botAModel', 'botASystemPrompt',
+          'botBName', 'botBProvider', 'botBBaseUrl', 'botBModel', 'botBSystemPrompt',
+          'lastErrorMessage', 'createdAt', 'updatedAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.starterPrompt is string && data.starterPrompt.size() >= 1 && data.starterPrompt.size() <= 60000
+        && isValidSessionStatus(data.status)
+        && data.turnCount is int && data.turnCount >= 0 && data.turnCount <= 1000000
+        && (!('maxTurns' in data) || isValidMaxTurns(data.maxTurns))
+        && isValidDelay(data.delaySeconds)
+        && data.botAName is string && data.botAName.size() <= 60
+        && isValidProvider(data.botAProvider)
+        && (!('botABaseUrl' in data) || (data.botABaseUrl is string && data.botABaseUrl.size() <= 500))
+        && data.botAModel is string && data.botAModel.size() <= 180
+        && (!('botASystemPrompt' in data) || (data.botASystemPrompt is string && data.botASystemPrompt.size() <= 20000))
+        && data.botBName is string && data.botBName.size() <= 60
+        && isValidProvider(data.botBProvider)
+        && (!('botBBaseUrl' in data) || (data.botBBaseUrl is string && data.botBBaseUrl.size() <= 500))
+        && data.botBModel is string && data.botBModel.size() <= 180
+        && (!('botBSystemPrompt' in data) || (data.botBSystemPrompt is string && data.botBSystemPrompt.size() <= 20000))
+        && (!('lastErrorMessage' in data) || data.lastErrorMessage == null || (data.lastErrorMessage is string && data.lastErrorMessage.size() <= 600))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    // Validation blueprint: ChatMessageDoc
+    function isValidMessage(data, sessionId) {
+      return data.keys().hasAll([
+          'ownerId', 'sessionId', 'seq', 'turnNumber', 'speaker',
+          'botName', 'model', 'provider', 'content', 'clientTimestamp', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'sessionId', 'seq', 'turnNumber', 'speaker',
+          'botName', 'model', 'provider', 'targetBot', 'content', 'clientTimestamp', 'createdAt'
+        ])
+        && data.ownerId is string && isValidId(data.ownerId) && data.ownerId == request.auth.uid
+        && data.sessionId is string && isValidId(data.sessionId) && data.sessionId == sessionId
+        && data.seq is int && data.seq >= 1 && data.seq <= 1000000
+        && data.turnNumber is int && data.turnNumber >= 0 && data.turnNumber <= 1000000
+        && data.speaker is string && data.speaker in ['A', 'B', 'USER']
+        && data.botName is string && data.botName.size() >= 1 && data.botName.size() <= 60
+        && data.model is string && data.model.size() <= 180
+        && data.provider is string && data.provider in ['gemini', 'openai-compatible', 'user']
+        && (!('targetBot' in data) || (data.targetBot is string && data.targetBot in ['next', 'A', 'B']))
+        && data.content is string && data.content.size() >= 1 && data.content.size() <= 60000
+        && (data.clientTimestamp is int || data.clientTimestamp is float) && data.clientTimestamp > 0
+        && data.createdAt is timestamp;
+    }
+
+    // 1. User workspace preferences (no API keys stored)
+    match /workspaces/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isOwner(userId)
+        && isValidWorkspace(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isOwner(userId)
+        && isValidWorkspace(incoming(), userId)
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'botAName', 'botAProvider', 'botABaseUrl', 'botAModel', 'botASystemPrompt',
+          'botBName', 'botBProvider', 'botBBaseUrl', 'botBModel', 'botBSystemPrompt',
+          'maxTurns', 'delaySeconds', 'updatedAt'
+        ]);
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // 2. Conversation sessions
+    match /sessions/{sessionId} {
+      allow get: if isValidId(sessionId) && isSignedIn() && (resource == null || existing().ownerId == request.auth.uid);
+      allow list: if isSignedIn() && resource.data.ownerId == request.auth.uid;
+      allow create: if isValidId(sessionId)
+        && isSignedIn()
+        && isValidSession(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(sessionId)
+        && isSignedIn()
+        && existing().ownerId == request.auth.uid
+        && isValidSession(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().starterPrompt == existing().starterPrompt
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'status', 'turnCount', 'maxTurns', 'delaySeconds',
+          'botAName', 'botAProvider', 'botABaseUrl', 'botAModel', 'botASystemPrompt',
+          'botBName', 'botBProvider', 'botBBaseUrl', 'botBModel', 'botBSystemPrompt',
+          'lastErrorMessage', 'updatedAt'
+        ]);
+      allow delete: if isValidId(sessionId) && isSignedIn() && existing().ownerId == request.auth.uid;
+
+      // 3. Session messages & mid-conversation interventions subcollection
+      match /messages/{messageId} {
+        allow get: if isValidId(sessionId)
+          && isValidId(messageId)
+          && isSignedIn()
+          && get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerId == request.auth.uid;
+        allow list: if isSignedIn()
+          && resource.data.ownerId == request.auth.uid
+          && get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerId == request.auth.uid;
+        allow create: if isValidId(sessionId)
+          && isValidId(messageId)
+          && isSignedIn()
+          && isValidMessage(incoming(), sessionId)
+          && incoming().createdAt == request.time
+          && get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerId == request.auth.uid;
+        allow update: if false;
+        allow delete: if isValidId(sessionId)
+          && isValidId(messageId)
+          && isSignedIn()
+          && get(/databases/$(database)/documents/sessions/$(sessionId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}
